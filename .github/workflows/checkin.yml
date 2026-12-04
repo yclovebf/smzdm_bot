@@ -24,3 +24,41 @@ jobs:
     steps:
       - name: Working
         run: smzdm-bot run
+
+  notify:
+    needs: run
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Push Feishu notification
+        env:
+          WEBHOOK: ${{ secrets.FEISHU_WEBHOOK }}
+          RESULT: ${{ needs.run.result }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          if [ -z "$WEBHOOK" ]; then
+            echo "FEISHU_WEBHOOK not configured, skip."
+            exit 0
+          fi
+          if [ "$RESULT" = "success" ]; then
+            TITLE="✅ smzdm 签到成功"
+            TEMPLATE="green"
+          elif [ "$RESULT" = "failure" ]; then
+            TITLE="❌ smzdm 签到失败"
+            TEMPLATE="red"
+          else
+            TITLE="⚠️ smzdm 签到未完成（$RESULT）"
+            TEMPLATE="orange"
+          fi
+          PAYLOAD=$(jq -n --arg title "$TITLE" --arg url "$RUN_URL" --arg tmpl "$TEMPLATE" '{
+            msg_type: "interactive",
+            card: {
+              config: {wide_screen_mode: true},
+              header: {template: $tmpl, title: {tag: "plain_text", content: $title}},
+              elements: [
+                {tag: "div", text: {tag: "lark_md", content: ("运行记录：" + $url)}},
+                {tag: "note", elements: [{tag: "plain_text", content: "smzdm_bot · GitHub Actions"}]}
+              ]
+            }
+          }')
+          curl -sS -X POST -H "Content-Type: application/json" "$WEBHOOK" -d "$PAYLOAD"
