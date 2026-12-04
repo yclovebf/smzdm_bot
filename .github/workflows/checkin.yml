@@ -27,7 +27,7 @@ jobs:
 
   notify:
     needs: run
-    if: always()
+    if: always() && needs.run.result != 'success'
     runs-on: ubuntu-latest
     steps:
       - name: Push Feishu notification
@@ -40,10 +40,7 @@ jobs:
             echo "FEISHU_WEBHOOK not configured, skip."
             exit 0
           fi
-          if [ "$RESULT" = "success" ]; then
-            TITLE="✅ smzdm 签到成功"
-            TEMPLATE="green"
-          elif [ "$RESULT" = "failure" ]; then
+          if [ "$RESULT" = "failure" ]; then
             TITLE="❌ smzdm 签到失败"
             TEMPLATE="red"
           else
